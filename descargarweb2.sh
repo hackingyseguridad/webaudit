@@ -1,13 +1,19 @@
 #!/bin/bash
 #
-# Uso: ./descargarweb2.sh
+# Uso: ./descargar.sh
 # El fichero ip.txt debe contener líneas con el formato:
-#   IP FQDN dominio
+#   IP FQDN
 # Ejemplo:
 #   192.168.1.10 www.ejemplo.com
 #   10.0.0.5    otra.web.org
 #
-# Requiere: wget, sed, awk
+# Requiere: wget, sed, awk, grep, find, sort
+#
+# Evita binarios en dos capas:
+#   1. wget no descarga extensiones binarias (imágenes, PDF, ZIP, etc.)
+#      ni requisites de página que sean binarios.
+#   2. Antes de pegar cada fichero en el final único se comprueba con
+#      grep -I que es texto; si es binario, solo se anota que se omite.
 
 set -u
 
@@ -16,6 +22,9 @@ FICHERO_SALIDA="paginas_unidas.txt"
 DIRECTORIO_DESCARGAS="./descargas"
 COOKIES=""
 LIMITE="100k"
+
+# Extensiones binarias que wget NO debe descargar
+RECHAZAR="jpg,jpeg,png,gif,bmp,ico,webp,avif,heic,heif,svg,tif,tiff,mp3,m4a,aac,mp4,mpg,mpeg,avi,mov,mkv,webm,wmv,flv,wav,ogg,flac,pdf,epub,zip,rar,7z,tar,gz,bz2,xz,exe,dll,so,bin,deb,rpm,msi,apk,dmg,iso,img,woff,woff2,ttf,otf,eot,swf,jar,class,doc,docx,xls,xlsx,ppt,pptx,odt,ods,odp"
 
 # --- Comprobaciones previas ---
 if [[ ! -f "$FICHERO_IPS" ]]; then
@@ -41,9 +50,14 @@ while IFS= read -r linea; do
     ip=$(echo "$linea" | awk '{print $1}')
     fqdn=$(echo "$linea" | awk '{print $2}')
 
-    if [[ -z "$ip" || -z "$fqdn" ]]; then
+    if [[ -z "$ip" ]]; then
         echo "AVISO: Línea mal formada, se omite: $linea" >&2
         continue
+    fi
+
+    # Si la línea solo trae la IP, se descarga directamente contra la IP
+    if [[ -z "$fqdn" ]]; then
+        fqdn="$ip"
     fi
 
     echo "=============================================="
@@ -54,15 +68,21 @@ while IFS= read -r linea; do
     dir_trabajo="$DIRECTORIO_DESCARGAS/${ip}_${fqdn//[^A-Za-z0-9._-]/_}"
     mkdir -p "$dir_trabajo"
 
-    # wget con las opciones solicitadas
+    # wget con las opciones solicitadas, sin binarios:
     # -e robots=off  -> ignora robots.txt
     # -U mozilla     -> User-Agent
     # --no-check-certificate -> no validar certificado
+    # --reject       -> no descarga imágenes ni otros binarios
+    # --ignore-case  -> también rechaza FOTO.JPG o doc.PDF en mayúsculas
+    # Sin -p: no baja requisites de página (imágenes, etc.);
+    # solo recursivo de páginas y texto enlazado.
     wget --limit-rate="$LIMITE" \
          --no-clobber \
          --convert-links \
          --random-wait \
-         -r -p -E \
+         -r -E \
+         --ignore-case \
+         --reject "$RECHAZAR" \
          -e robots=off \
          -U mozilla \
          --no-check-certificate \
@@ -83,12 +103,11 @@ while IFS= read -r linea; do
         echo "" >> "$FICHERO_SALIDA"
         echo "----- ARCHIVO: $f -----" >> "$FICHERO_SALIDA"
 
-        # Heurística: si es HTML/PHP/JS/CSS/texto, se pega tal cual;
-        # si es binario, se omite.
-        if file "$f" | grep -qiE 'text|html|xml|json|javascript|css|empty'; then
-            # Convertir entidades HTML / saltos básicos opcionalmente
-            # Aquí se pega el contenido tal cual (con estructura HTML).
-            cat "$f" >> "$FICHERO_SALIDA"
+        # Segunda capa: grep -I ignora binarios por contenido.
+        # Solo se pega si es texto; si es binario, se omite.
+        if grep -Iq . "$f"; then
+            # Quitar posibles bytes NUL por seguridad
+            tr -d '\000' < "$f" >> "$FICHERO_SALIDA"
             echo "" >> "$FICHERO_SALIDA"
         else
             echo "[Contenido binario omitido: $(basename "$f")]" >> "$FICHERO_SALIDA"
@@ -105,3 +124,4 @@ echo "Proceso finalizado."
 echo "Fichero unificado: $FICHERO_SALIDA"
 echo "Descargas en:      $DIRECTORIO_DESCARGAS"
 echo "=============================================="
+
