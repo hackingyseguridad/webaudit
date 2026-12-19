@@ -72,11 +72,14 @@ while IFS= read -r linea; do
     # -e robots=off  -> ignora robots.txt
     # -U mozilla     -> User-Agent
     # --no-check-certificate -> no validar certificado
+    # --tries=2 --timeout=10 -> maximo 2 intentos y 10 s por operacion,
+    #   para no quedarse minutos con cada IP que no responde
     # --reject       -> no descarga imágenes ni otros binarios
     # --ignore-case  -> también rechaza FOTO.JPG o doc.PDF en mayúsculas
     # Sin -p: no baja requisites de página (imágenes, etc.);
     # solo recursivo de páginas y texto enlazado.
-    wget --limit-rate="$LIMITE" \
+    wget --tries=2 --timeout=10 --connect-timeout=5 \
+         --limit-rate="$LIMITE" \
          --no-clobber \
          --convert-links \
          --random-wait \
@@ -124,4 +127,5 @@ echo "Proceso finalizado."
 echo "Fichero unificado: $FICHERO_SALIDA"
 echo "Descargas en:      $DIRECTORIO_DESCARGAS"
 echo "=============================================="
+
 
