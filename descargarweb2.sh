@@ -23,6 +23,9 @@ FICHERO_SALIDA="resultadodescargasweb.txt"
 DIRECTORIO_DESCARGAS="./descargas"
 COOKIES=""
 LIMITE="100k"
+MAX_JS="100000"   # bytes: .js mas grandes que esto se omiten del fichero final
+# User-Agent de navegador real (Chrome en Windows) y cabeceras habituales
+USER_AGENT="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 # Extensiones binarias que wget NO debe descargar
 RECHAZAR="jpg,jpeg,png,gif,bmp,ico,webp,avif,heic,heif,svg,tif,tiff,mp3,m4a,aac,mp4,mpg,mpeg,avi,mov,mkv,webm,wmv,flv,wav,ogg,flac,pdf,epub,zip,rar,7z,tar,gz,bz2,xz,exe,dll,so,bin,deb,rpm,msi,apk,dmg,iso,img,woff,woff2,ttf,otf,eot,swf,jar,class,doc,docx,xls,xlsx,ppt,pptx,odt,ods,odp"
@@ -82,7 +85,8 @@ while IFS= read -r linea; do
 
     # wget con las opciones solicitadas, sin binarios:
     # -e robots=off  -> ignora robots.txt
-    # -U mozilla     -> User-Agent
+    # -U "$USER_AGENT" -> simula un Chrome real en Windows
+    # --header        -> Accept y Accept-Language como un navegador
     # --no-check-certificate -> no validar certificado
     # --tries=2 --timeout=10 -> maximo 2 intentos y 10 s por operacion,
     #   para no quedarse minutos con cada IP que no responde
@@ -99,7 +103,9 @@ while IFS= read -r linea; do
          --ignore-case \
          --reject "$RECHAZAR" \
          -e robots=off \
-         -U mozilla \
+         -U "$USER_AGENT" \
+         --header="Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" \
+         --header="Accept-Language: es-ES,es;q=0.9,en;q=0.8" \
          --no-check-certificate \
          -P "$dir_trabajo" \
          "http://$fqdn/"
@@ -117,6 +123,21 @@ while IFS= read -r linea; do
         # Cabecera con la ruta del fichero
         echo "" >> "$FICHERO_SALIDA"
         echo "----- ARCHIVO: $f -----" >> "$FICHERO_SALIDA"
+
+        # Excluir .js grandes de librerias (jquery, moment-timezone, etc.):
+        # son texto ASCII empaquetado y ensucian el fichero final.
+        tamano=$(wc -c < "$f")
+        # Nombre en minusculas para cazar tambien .Js, .MJS y los
+        # ficheros con version en la URL, tipo libreria.js?v=123
+        nombre_min=$(basename "$f" | tr '[:upper:]' '[:lower:]')
+        case "$nombre_min" in
+            *.js|*.js\?*|*.mjs|*.mjs\?*|*.cjs|*.cjs\?*)
+                if [[ "$tamano" -gt "$MAX_JS" ]]; then
+                    echo "[JS grande omitido: $(basename "$f") - $tamano bytes]" >> "$FICHERO_SALIDA"
+                    continue
+                fi
+                ;;
+        esac
 
         # Segunda capa: grep -I ignora binarios por contenido.
         # Solo se pega si es texto; si es binario, se omite.
