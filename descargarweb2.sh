@@ -41,6 +41,10 @@ fi
 mkdir -p "$DIRECTORIO_DESCARGAS"
 : > "$FICHERO_SALIDA"   # Vaciar/crear el fichero de salida
 
+# Total de líneas válidas (sin vacías ni comentarios) para el % de avance
+TOTAL=$(grep -cvE '^[[:space:]]*(#|$)' "$FICHERO_IPS")
+ACTUAL=0
+
 # --- Procesar cada línea de fqdn.txt ---
 # Se ignoran líneas vacías y comentarios (#)
 while IFS= read -r linea; do
@@ -61,8 +65,15 @@ while IFS= read -r linea; do
         fqdn="$ip"
     fi
 
+    ACTUAL=$((ACTUAL + 1))
+    if [[ "$TOTAL" -gt 0 ]]; then
+        PORCENTAJE=$((ACTUAL * 100 / TOTAL))
+    else
+        PORCENTAJE=100
+    fi
+
     echo "=============================================="
-    echo "Descargando: $fqdn (IP: $ip)"
+    echo "[$ACTUAL/$TOTAL - $PORCENTAJE%] Descargando: $fqdn (IP: $ip)"
     echo "=============================================="
 
     # Directorio de trabajo para esta descarga
