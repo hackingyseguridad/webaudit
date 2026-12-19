@@ -122,8 +122,11 @@ while IFS= read -r linea; do
         # Excluir .js grandes de librerias (jquery, moment-timezone, etc.):
         # son texto ASCII empaquetado y ensucian el fichero final.
         tamano=$(wc -c < "$f")
-        case "$f" in
-            *.js|*.JS)
+        # Nombre en minusculas para cazar tambien .Js, .MJS y los
+        # ficheros con version en la URL, tipo libreria.js?v=123
+        nombre_min=$(basename "$f" | tr '[:upper:]' '[:lower:]')
+        case "$nombre_min" in
+            *.js|*.js\?*|*.mjs|*.mjs\?*|*.cjs|*.cjs\?*)
                 if [[ "$tamano" -gt "$MAX_JS" ]]; then
                     echo "[JS grande omitido: $(basename "$f") - $tamano bytes]" >> "$FICHERO_SALIDA"
                     continue
@@ -152,3 +155,4 @@ echo "Proceso finalizado."
 echo "Fichero unificado: $FICHERO_SALIDA"
 echo "Descargas en:      $DIRECTORIO_DESCARGAS"
 echo "=============================================="
+
