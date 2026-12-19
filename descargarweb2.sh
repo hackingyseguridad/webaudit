@@ -1,11 +1,12 @@
 #!/bin/bash
 #
-# Uso: ./descargar.sh
-# El fichero ip.txt debe contener líneas con el formato:
-#   IP FQDN
+# Uso: ./descargarweb2.sh
+# El fichero fqdn.txt debe contener líneas con el formato:
+#   IP FQDN   (o solo IP, o solo FQDN)
 # Ejemplo:
 #   192.168.1.10 www.ejemplo.com
-#   10.0.0.5    otra.web.org
+#   www.ejemplo.com
+#   10.0.0.5
 #
 # Requiere: wget, sed, awk, grep, find, sort
 #
@@ -17,8 +18,8 @@
 
 set -u
 
-FICHERO_IPS="ip.txt"
-FICHERO_SALIDA="paginas_unidas.txt"
+FICHERO_IPS="fqdn.txt"
+FICHERO_SALIDA="resultadodescargasweb.txt"
 DIRECTORIO_DESCARGAS="./descargas"
 COOKIES=""
 LIMITE="100k"
@@ -40,7 +41,7 @@ fi
 mkdir -p "$DIRECTORIO_DESCARGAS"
 : > "$FICHERO_SALIDA"   # Vaciar/crear el fichero de salida
 
-# --- Procesar cada línea de ip.txt ---
+# --- Procesar cada línea de fqdn.txt ---
 # Se ignoran líneas vacías y comentarios (#)
 while IFS= read -r linea; do
     # Saltar líneas vacías o comentarios
@@ -127,5 +128,3 @@ echo "Proceso finalizado."
 echo "Fichero unificado: $FICHERO_SALIDA"
 echo "Descargas en:      $DIRECTORIO_DESCARGAS"
 echo "=============================================="
-
-
